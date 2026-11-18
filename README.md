@@ -1,3 +1,38 @@
+> [!IMPORTANT]
+> **Unofficial community mirror.** This is not affiliated with, endorsed by, or maintained by Microsoft.
+>
+> The upstream repository `github.com/microsoft/onnxruntime-swift-package-manager` started returning 404 on
+> 2026-11-17, which broke Swift Package resolution for every app depending on it. This mirror restores it so
+> existing projects keep building.
+>
+> **What is here:** the upstream git history, byte for byte. Every upstream commit hash and tag (`v1.15.0` to
+> `1.24.2`) is unchanged, so an existing `Package.resolved` keeps working once the URL changes. The only addition
+> is this notice, in a single commit on top of `main`.
+>
+> **Binaries:** the ONNX Runtime binaries are not stored in this repo. As upstream, `Package.swift` downloads the
+> official Microsoft pod archives from `download.onnxruntime.ai`, pinned by SHA256 checksum, and SwiftPM refuses
+> any archive that doesn't match. Before this mirror was published, the archives for tags `v1.18.0` and later
+> were downloaded and checked against their pinned checksums. All matched.
+>
+> ### Switching to this mirror
+>
+> ```swift
+> .package(url: "https://github.com/dragos-dreamcraft/onnxruntime-swift-package-manager", exact: "1.20.0")
+> ```
+>
+> In Xcode: remove the old package and add this URL with the same version. Product names (`onnxruntime`,
+> `onnxruntime_extensions`) and the module API (`ORTEnv`, `ORTSession`, ...) are identical.
+>
+> ### Verifying it yourself
+>
+> ```bash
+> git clone https://github.com/dragos-dreamcraft/onnxruntime-swift-package-manager
+> cd onnxruntime-swift-package-manager
+> git rev-parse 1.20.0   # 12ce7374c86944e1f68f3a866d10105d8357f074, the same as upstream
+> ```
+>
+> If Microsoft restores the original repository, switch back to it.
+
 # Swift Package Manager for ONNX Runtime
 
 A light-weight repository for providing [Swift Package Manager (SPM)](https://www.swift.org/package-manager/) support for [ONNXRuntime](https://github.com/microsoft/onnxruntime). The ONNX Runtime native package is included as a binary dependency of the SPM package.
