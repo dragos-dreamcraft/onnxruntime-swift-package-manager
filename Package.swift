@@ -1,23 +1,27 @@
 // swift-tools-version: 5.6
 //   The swift-tools-version declares the minimum version of Swift required to build this package and MUST be the first
-//   line of this file. 5.6 is required to support zip files for the pod archive binaryTarget.
+//   line of this file. 5.6 is required to support zip files for the binaryTarget.
 //
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 //
-// A user of the Swift Package Manager (SPM) package will consume this file directly from the ORT SPM github repository.
-// For example, the end user's config will look something like:
+// Self-hosted variant of ONNX Runtime 1.20.0 (tag 1.20.0-kido.1).
 //
-//     dependencies: [
-//       .package(url: "https://github.com/microsoft/onnxruntime-swift-package-manager", from: "1.16.0"), 
-//       ...
-//     ],
+// Upstream's manifest fetched its binary from download.onnxruntime.ai, which stopped serving a valid TLS
+// certificate in November 2026, and github.com/microsoft/onnxruntime-swift-package-manager returns 404.
+// The binary target below is Microsoft's own static xcframework zip, unmodified, taken from the official
+// NuGet package Microsoft.ML.OnnxRuntime 1.20.0 (entry runtimes/ios/native/onnxruntime.xcframework.zip)
+// and committed to this repository as binaries/onnxruntime.xcframework.zip.
 //
-// NOTE: For valid version numbers, please refer to this page:
-// https://github.com/microsoft/onnxruntime-swift-package-manager/releases
+//   nupkg SHA-256: 36dbafacb1bc532e92d02371bd70582a61105872561fc9982314854d1c7ebf72
+//   zip   SHA-256: d92cacf2ec95cddff5b4b87695b7772563cba0de6cfa28c81627ed2a8f9c399c
+//
+// The Objective-C bindings are upstream's 1.20.0 sources, unchanged. The onnxruntime_extensions product is
+// dropped because its binary also lived on download.onnxruntime.ai.
+//
+//     .package(url: "https://github.com/dragos-dreamcraft/onnxruntime-swift-package-manager", exact: "1.20.0-kido.1")
 
 import PackageDescription
-import class Foundation.ProcessInfo
 
 let package = Package(
     name: "onnxruntime",
@@ -27,9 +31,6 @@ let package = Package(
         .library(name: "onnxruntime",
                  type: .static,
                  targets: ["OnnxRuntimeBindings"]),
-        .library(name: "onnxruntime_extensions",
-                 type: .static,
-                 targets: ["OnnxRuntimeExtensions"]),
     ],
     dependencies: [],
     targets: [
@@ -53,65 +54,9 @@ let package = Package(
                     resources: [
                         .copy("Resources/single_add.basic.ort")
                     ]),
-        .target(name: "OnnxRuntimeExtensions",
-                dependencies: ["onnxruntime_extensions", "onnxruntime"],
-                path: "extensions",
-                cxxSettings: [
-                    .define("ORT_SWIFT_PACKAGE_MANAGER_BUILD"),
-                ]),
-        .testTarget(name: "OnnxRuntimeExtensionsTests",
-                    dependencies: ["OnnxRuntimeExtensions", "OnnxRuntimeBindings"],
-                    path: "swift/OnnxRuntimeExtensionsTests",
-                    resources: [
-                        .copy("Resources/decode_image.onnx")
-                    ]),
+        // SHA-256 of the zip: d92cacf2ec95cddff5b4b87695b7772563cba0de6cfa28c81627ed2a8f9c399c
+        .binaryTarget(name: "onnxruntime",
+                      path: "binaries/onnxruntime.xcframework.zip"),
     ],
     cxxLanguageStandard: .cxx17
 )
-
-// Add the ORT CocoaPods C/C++ pod archive as a binary target.
-//
-// There are 2 scenarios:
-// - Target will be set to a released pod archive and its checksum.
-//
-// - Target will be set to a local pod archive.
-//   This can be used to test with the latest (not yet released) ORT Objective-C source code.
-
-// CI or local testing where you have built/obtained the pod archive matching the current source code.
-// Requires the ORT_POD_LOCAL_PATH environment variable to be set to specify the location of the pod.
-if let pod_archive_path = ProcessInfo.processInfo.environment["ORT_POD_LOCAL_PATH"] {
-    // ORT_POD_LOCAL_PATH MUST be a path that is relative to Package.swift.
-    //
-    // To build locally, tools/ci_build/github/apple/build_and_assemble_apple_pods.py can be used
-    // See https://onnxruntime.ai/docs/build/custom.html#ios
-    //  Example command:
-    //    python3 tools/ci_build/github/apple/build_and_assemble_apple_pods.py \
-    //      --variant Full \
-    //      --build-settings-file tools/ci_build/github/apple/default_full_apple_framework_build_settings.json
-    //
-    // This should produce the pod archive in build/apple_pod_staging, and ORT_POD_LOCAL_PATH can be set to
-    // "build/apple_pod_staging/pod-archive-onnxruntime-c-???.zip" where '???' is replaced by the version info in the
-    // actual filename.
-    package.targets.append(Target.binaryTarget(name: "onnxruntime", path: pod_archive_path))
-
-} else {
-    // ORT release
-    package.targets.append(
-       Target.binaryTarget(name: "onnxruntime",
-                           url: "https://download.onnxruntime.ai/pod-archive-onnxruntime-c-1.20.0.zip",
-                           // SHA256 checksum
-                           checksum: "50891a8aadd17d4811acb05ed151ba6c394129bb3ab14e843b0fc83a48d450ff")
-    )
-}
-
-if let ext_pod_archive_path = ProcessInfo.processInfo.environment["ORT_EXTENSIONS_POD_LOCAL_PATH"] {
-    package.targets.append(Target.binaryTarget(name: "onnxruntime_extensions", path: ext_pod_archive_path))
-} else {
-    // ORT Extensions release
-    package.targets.append(
-        Target.binaryTarget(name: "onnxruntime_extensions",
-                            url: "https://download.onnxruntime.ai/pod-archive-onnxruntime-extensions-c-0.13.0.zip",
-                            // SHA256 checksum
-                            checksum: "346522d1171d4c99cb0908fa8e4e9330a4a6aad39cd83ce36eb654437b33e6b5")
-    )
-}
